@@ -1,0 +1,13 @@
+﻿id,question,attendues,texte,image,fusion,texte_hit,texte_full,texte_recall5,texte_mrr10,texte_ndcg5,image_hit,image_full,image_recall5,image_mrr10,image_ndcg5,fusion_hit,fusion_full,fusion_recall5,fusion_mrr10,fusion_ndcg5
+Q01,Quelle est la frequence recommandee de maintenance preventive ?,"[20, 21]","[20, 19, 21]","[80, 43, 93]","[20, 80, 43]",True,True,1.0,1.0,0.92,False,False,0.0,0.0,0.0,True,False,0.5,0.5,0.387
+Q02,Comment faire le test de fuite du module de pression non invasive NBP ?,[24],"[24, 23, 22]","[81, 80, 83]","[24, 81, 23]",True,True,1.0,1.0,1.0,False,False,0.0,0.0,0.0,True,True,1.0,1.0,1.0
+Q03,Comment conditionner une batterie ?,"[42, 43]","[43, 42, 44]","[41, 42, 91]","[42, 41, 43]",True,True,1.0,1.0,1.0,True,False,0.5,0.5,0.387,True,True,1.0,1.0,0.877
+Q04,Comment calibrer l'ecran tactile ?,[44],"[45, 44, 56]","[91, 87, 76]","[87, 86, 45]",True,True,1.0,0.5,0.631,False,False,0.0,0.0,0.0,False,False,0.0,0.111,0.0
+Q05,Que faire si l'ecran integre reste noir ?,[55],"[55, 78, 44]","[91, 86, 90]","[78, 55, 91]",True,True,1.0,1.0,1.0,False,False,0.0,0.0,0.0,True,True,0.0,0.143,0.0
+Q06,Quels sont les problemes lies a la batterie et leurs solutions ?,[60],"[39, 42, 41]","[90, 86, 78]","[41, 39, 90]",False,False,0.0,0.167,0.0,False,False,0.0,0.0,0.0,False,False,0.0,0.1,0.0
+Q07,Ou trouver la liste des codes d'erreur du moniteur ?,[73],"[48, 73, 54]","[42, 33, 90]","[48, 42, 73]",True,True,1.0,0.5,0.631,False,False,0.0,0.0,0.0,True,True,1.0,0.333,0.5
+Q08,Que verifier en cas de probleme de lampes d'alarme ?,[65],"[61, 65, 66]","[93, 89, 86]","[61, 93, 65]",True,True,1.0,0.5,0.631,False,False,0.0,0.0,0.0,True,True,1.0,0.333,0.5
+Q09,Comment remplacer les tubes de retroeclairage ?,[80],"[80, 81, 91]","[95, 90, 86]","[80, 89, 86]",True,True,1.0,1.0,1.0,False,False,0.0,0.167,0.0,True,True,1.0,1.0,1.0
+Q10,Comment retirer l'ecran tactile ?,[85],"[85, 86, 90]","[91, 86, 90]","[86, 91, 90]",True,True,1.0,1.0,1.0,False,False,0.0,0.0,0.0,False,False,1.0,0.25,0.431
+Q11,Comment s'organise le flux de donnees du moniteur ?,"[8, 12]","[7, 1, 3]","[7, 2, 43]","[7, 1, 2]",False,False,0.0,0.143,0.0,False,False,0.0,0.0,0.0,False,False,0.0,0.0,0.0
+Q12,Quels tests de securite electrique faut-il effectuer ?,"[35, 36]","[36, 35, 22]","[89, 90, 86]","[36, 89, 35]",True,True,1.0,1.0,1.0,False,False,0.0,0.0,0.0,True,True,1.0,1.0,0.92

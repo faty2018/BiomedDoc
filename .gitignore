@@ -1,0 +1,19 @@
+﻿@"
+# Environnements et caches Python
+.venv/
+test_env/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Cache d'indexation généré par l'app
+maintidoc_cache/
+
+# Manuels PDF (droits d'auteur)
+*.pdf
+data/*.pdf
+
+# Secrets et fichiers locaux
+.env
+.DS_Store
+"@ | Set-Content .gitignore -Encoding utf8
