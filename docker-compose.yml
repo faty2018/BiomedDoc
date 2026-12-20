@@ -1,0 +1,17 @@
+# Version legere : reutilise l'Ollama deja installe sur la machine (et ses modeles),
+# le cache Hugging Face (BGE-M3, CLIP) et l'index deja construits par l'application.
+services:
+  app:
+    build: .
+    ports:
+      - "8501:8501"
+    environment:
+      # Ollama de la machine hote (Docker Desktop). Si "connection refused" :
+      # definir la variable Windows OLLAMA_HOST=0.0.0.0 puis relancer Ollama.
+      OLLAMA_URL: http://host.docker.internal:11434
+    volumes:
+      - ./data:/app/data:ro                       # manuel_extrait.pdf (non publie)
+      - ./maintidoc_cache:/app/maintidoc_cache    # index deja construit
+      - ${USERPROFILE}/.cache/huggingface:/models # modeles deja telecharges
+      - ./logs:/app/logs                          # journal d'audit
+    restart: unless-stopped

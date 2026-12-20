@@ -1,0 +1,12 @@
+.venv
+venv
+.git
+.env
+__pycache__
+*.pyc
+data
+maintidoc_cache
+logs
+eval/results
+mcp_server/tickets_store.json
+*.pdf

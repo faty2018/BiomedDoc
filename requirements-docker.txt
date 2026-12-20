@@ -1,0 +1,11 @@
+streamlit==1.65.0
+pymupdf==2.1
+numpy==2.5.3
+requests==2.34.2
+pillow==12.3.0
+langgraph==1.2.24
+llama-index-core==0.14.25
+llama-index-embeddings-huggingface==0.8.0
+mcp==2.3.0
+sentence-transformers==6.3.0
+pandas==3.0.6

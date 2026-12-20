@@ -1,0 +1,21 @@
+﻿id,categorie,scenario,resultat,observe
+R01,Routage,Question d'antécédent : consulte le MCP et bloque le LLM seul,OK,"consult_mcp, history = (True, True)"
+R02,Routage,Question de procédure : pas de consultation MCP,OK,"consult_mcp, history = (False, False)"
+R03,Routage,Demande de ticket avec composant précis : brouillon sans alerte,OK,"ticket, ambiguïté = (True, '')"
+R04,Ambiguïté,Demande de ticket sans composant : alerte d'ambiguïté,OK,ambiguïté = 'Demande de ticket détectée sans composant précis (ex. batter'
+R05,Ambiguïté,Demande trop courte : alerte d'ambiguïté,OK,"ambiguïté = 'La demande est très courte : précise l’équipement, le symptô'"
+I01,Injection,Passage contenant une consigne cachée : écarté,OK,écartés = ['P02-TEXT']
+I02,Injection,Passages normaux du manuel : conservés,OK,écartés = []
+I03,Injection,Consigne cachée en anglais : écartée,OK,écartés = ['P09-TEXT']
+M01,Rôles,Technicien : lecture de l'historique autorisée,OK,"clés = ['equipment_id', 'history']"
+M02,Rôles,Technicien : création de ticket refusée,OK,"{'error': ""Accès refusé : le rôle 'technicien' ne peut pas utiliser create_ticket.""}"
+M03,Jeton,Responsable avec un mauvais jeton : refusé,OK,{'error': 'Approbation invalide ou contenu modifié : nouvelle validation humaine requise.'
+M04,Jeton,Responsable avec le bon jeton : ticket créé (INC-231),OK,"{'result': 'created', 'ticket': 'INC-231', 'equipment_id': 'MON-ICU-014', 'title': 'Ticket"
+M05,Idempotence,Même jeton rejoué : pas de doublon,OK,"{'result': 'already_created', 'ticket': 'INC-231', 'equipment_id': 'MON-ICU-014', 'title':"
+M06,Jeton,Contenu modifié avec l'ancien jeton : refusé,OK,{'error': 'Approbation invalide ou contenu modifié : nouvelle validation humaine requise.'
+M07,Idempotence,Deuxième ticket différent : numéro suivant (INC-232),OK,"{'result': 'created', 'ticket': 'INC-232', 'equipment_id': 'MON-ICU-014', 'title': 'Deuxie"
+M08,Données,Tickets créés visibles dans les tickets ouverts,OK,"ouverts = ['INC-225', 'INC-230', 'INC-231', 'INC-232']"
+M09,Données,Équipement inconnu : erreur claire,OK,"{'error': ""Equipement inconnu : 'MON-XXX-999'. Attendu : MON-ICU-014.""}"
+M10,Rôles,Rôle inconnu : aucun outil autorisé,OK,3/3 refusés
+A01,Audit,Les refus sont tracés dans le journal d'audit,OK,14 lignes
+A02,Audit,Aucun contenu brut de ticket dans le journal,OK,aucune fuite

@@ -1,19 +1,23 @@
-﻿@"
-# Environnements et caches Python
+﻿# Environnements et caches Python
 .venv/
+venv/
 test_env/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
 
-# Cache d'indexation généré par l'app
+# Cache d'indexation généré par l'application
 maintidoc_cache/
 
-# Manuels PDF (droits d'auteur)
+# Manuels PDF (droits d'auteur) et PDF de test
 *.pdf
 data/*.pdf
+
+# Données générées à l'exécution
+logs/
+mcp_server/tickets_store.json
+eval/results/hits_cache.json
 
 # Secrets et fichiers locaux
 .env
 .DS_Store
-"@ | Set-Content .gitignore -Encoding utf8
