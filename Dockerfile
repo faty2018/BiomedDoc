@@ -14,7 +14,7 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
 
 # Code de l'application, du serveur MCP et de l'audit.
 # Le PDF (data/) et les modeles ne sont pas dans l'image : ils sont montes ou telecharges au lancement.
-COPY app.py audit.py ./
+COPY app.py biomed_core.py audit.py ./
 COPY mcp_server ./mcp_server
 
 EXPOSE 8501
