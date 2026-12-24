@@ -1,0 +1,4 @@
+{
+  "111111111": {"role": "responsable", "alias": "resp1"},
+  "222222222": {"role": "technicien", "alias": "tech1"}
+}

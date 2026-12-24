@@ -21,3 +21,4 @@ eval/results/hits_cache.json
 # Secrets et fichiers locaux
 .env
 .DS_Store
+telegram_users.json

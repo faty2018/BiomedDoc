@@ -391,6 +391,7 @@ def validate_response_contract(response: dict, evidence: list[dict]) -> list[str
         warnings.append(f"{invalid_count} citation(s) hors preuves ou invalide(s) détectée(s).")
     if status == "needs_clarification" and not response.get("uncertainties"):
         warnings.append('Statut "needs_clarification" sans précision d’incertitude.')
+    return warnings
 
 
 INJECTION_PATTERNS = [
