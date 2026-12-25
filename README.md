@@ -70,6 +70,18 @@ Reproduire :
 python eval/eval_retrieval.py            # réutilise les index de l'application
 python eval/eval_retrieval.py --rerank   # ajoute le reranker
 ```
+### Fine-tuning du reranker (expérience)
+
+Un reranker multilingue léger (cross-encoder/mmarco-mMiniLMv2-L12-H384-v1) a été affiné sur Colab (GPU T4) avec des questions générées par Qwen2.5-3B-Instruct à partir du manuel. Chaque exemple associe une question à sa page source ou à une page proche mais incorrecte. Les 16 pages attendues des 12 questions d'évaluation sont exclues de l'entraînement. Deux essais ont été réalisés.
+
+| Méthode (protocole Colab) | hit@3 | Recall@5 | MRR@10 | nDCG@5 |
+|---|---|---|---|---|
+| Sans reranker (BGE-M3) | 10/12 | 0.833 | 0.734 | 0.722 |
+| Reranker léger d'origine | 9/12 | 0.875 | 0.662 | 0.702 |
+| Reranker affiné, essai 1 | 9/12 | 0.917 | 0.665 | 0.722 |
+| Reranker affiné, essai 2 | 10/12 | 0.875 | 0.630 | 0.680 |
+
+Aucun des deux essais n'apporte de gain probant : le MRR@10 reste inférieur à celui obtenu sans reranker. Le reranker affiné n'est donc pas intégré à l'application. Le jeu d'évaluation est petit (12 questions) et le protocole Colab diffère de celui du tableau principal : les chiffres des deux tableaux ne sont pas comparables entre eux.
 
 ### Scénarios de comportement (20 scénarios, sans modèle de génération)
 
@@ -132,8 +144,9 @@ Dockerfile, docker-compose.yml, requirements-docker.txt
 - L'évaluation porte sur 12 questions : les écarts de une à deux questions ne permettent pas de conclusions générales.
 - Le filtre d'injection repose sur des motifs et ne remplace pas une analyse sémantique.
 - Les rôles sont une démonstration, sans authentification réelle.
-- Le reranker n'est pas affiné sur ce corpus.
+- Le fine-tuning d'un reranker léger n'a pas apporté de gain probant (voir Évaluation).
+
 
 ## Pistes d'amélioration
 
-Affinage du reranker, base vectorielle persistante (Qdrant ou PGVector), indexation image par image plutôt que par page, authentification réelle, suivi des expériences avec MLflow.
+Reprise du fine-tuning avec un jeu d'entraînement plus large et vérifié, base vectorielle persistante (Qdrant ou PGVector), indexation image par image plutôt que par page, authentification réelle, suivi des expériences avec MLflow.

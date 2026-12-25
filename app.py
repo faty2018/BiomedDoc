@@ -7,15 +7,191 @@ import streamlit as st
 
 from biomed_core import (
     DEFAULT_MODEL, DEFAULT_PDF_PATH, ROLES, build_evidence, build_or_load_indexes,
-    call_mcp, check_mcp_budget, compute_bytes_sha256, detect_ambiguity, filter_injection,
-    fuse_rrf, generate_answer, is_history_question, load_models, make_approval_token,
-    parse_pdf_bytes, retrieve_text_hits, retrieve_visual_hits, should_consult_mcp,
-    validate_citations, validate_response_contract, wants_ticket_draft,
+    call_mcp, check_mcp_budget, compute_bytes_sha256, fuse_rrf, generate_answer,
+    is_history_question, load_models, make_approval_token, parse_pdf_bytes,
+    retrieve_text_hits, retrieve_visual_hits, validate_citations,
+    validate_response_contract, build_agent_graph,
 )
-from biomed_core import build_agent_graph
 
-st.set_page_config(page_title="BiomedDoc — RAG Multimodal & Agent MCP", layout="wide")
 
+# ─────────────────────────────────────────────────────────────
+#  STYLE
+# ─────────────────────────────────────────────────────────────
+
+def inject_css() -> None:
+    st.markdown("""
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        :root {
+            --bg:        #0b0f17;
+            --surface:   #121826;
+            --surface-2: #161e2e;
+            --border:    #1f2937;
+            --border-2:  #263244;
+            --text:      #e6edf7;
+            --muted:     #94a3b8;
+            --faint:     #64748b;
+            --accent:    #38bdf8;
+            --accent-2:  #0ea5e9;
+            --ok:        #22c55e;
+            --ok-bg:     #052e16;
+            --warn:      #f59e0b;
+            --warn-bg:   #2a1905;
+            --err:       #ef4444;
+            --err-bg:    #2a0a0d;
+        }
+
+        html, body, [class*="css"] {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 4rem;
+            max-width: 1360px;
+        }
+        code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* ── Header ─────────────────────────────────────── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.5rem;
+            padding-bottom: 1.5rem;
+            margin-bottom: 1.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .header-left { display: flex; align-items: center; gap: 0.9rem; }
+        .logo {
+            width: 40px; height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #6366f1);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1.1rem; color: #0b0f17;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+        }
+        .header p {
+            margin: 0.15rem 0 0 0;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+        .pills { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            padding: 0.32rem 0.7rem;
+            border-radius: 999px;
+            background: var(--surface);
+            border: 1px solid var(--border-2);
+            color: var(--muted);
+        }
+        .pill-accent { border-color: #1e3a5f; background: #0b1220; color: var(--accent); }
+        .pill-ok     { border-color: #14532d; background: var(--ok-bg); color: #86efac; }
+        .pill-warn   { border-color: #713f12; background: var(--warn-bg); color: #fde047; }
+
+        /* ── Cards ──────────────────────────────────────── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.1rem 1.25rem;
+            margin-bottom: 0.9rem;
+        }
+        .card-head {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 0.6rem;
+            font-size: 0.72rem;
+            color: var(--faint);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+        }
+        .card-body {
+            color: var(--text);
+            line-height: 1.65;
+            font-size: 0.94rem;
+        }
+
+        /* ── Citations ──────────────────────────────────── */
+        .cite {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            padding: 0.4rem 0.7rem;
+            border-radius: 8px;
+            margin-bottom: 0.3rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .cite-ok  { background: var(--ok-bg);  border: 1px solid #166534; color: #bbf7d0; }
+        .cite-err { background: var(--err-bg); border: 1px solid #7f1d1d; color: #fecaca; }
+
+        /* ── Token strip ────────────────────────────────── */
+        .token {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: #93c5fd;
+            background: #0b1220;
+            border: 1px solid #1e3a5f;
+            border-radius: 8px;
+            padding: 0.55rem 0.8rem;
+            margin: 0.5rem 0 0.85rem 0;
+            word-break: break-all;
+        }
+
+        /* ── Sidebar doc meta ───────────────────────────── */
+        .doc-meta {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.8rem 0.9rem;
+            font-size: 0.78rem;
+            color: var(--muted);
+            line-height: 1.55;
+        }
+        .doc-meta .k { color: var(--faint); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .doc-meta .v { color: var(--text); }
+
+        /* ── Streamlit tweaks ───────────────────────────── */
+        .stButton > button[kind="primary"] {
+            background: var(--accent);
+            border: none;
+            color: #0b0f17;
+            font-weight: 600;
+        }
+        .stButton > button[kind="primary"]:hover {
+            background: var(--accent-2);
+        }
+        div[data-testid="stMetric"] {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem 0.9rem;
+        }
+        div[data-testid="stMetricLabel"] {
+            font-size: 0.72rem !important;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--faint) !important;
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 1.4rem !important;
+            color: var(--text) !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
+
+# ─────────────────────────────────────────────────────────────
+#  HELPERS (inchangés)
+# ─────────────────────────────────────────────────────────────
 
 @st.cache_resource(show_spinner="Chargement des modèles d'embeddings (BGE-M3 & CLIP)...")
 def load_retrieval_models():
@@ -24,12 +200,11 @@ def load_retrieval_models():
 
 def call_ollama_json(model_name: str, question: str, evidence: list[dict], num_ctx: int = 2048, max_images: int = 0) -> str:
     def warn(blocked):
-        st.warning("Passage suspect ignoré (consigne cachée détectée) : " + ", ".join(blocked))
+        st.warning("Passage ignoré (consigne cachée détectée) : " + ", ".join(blocked))
     return generate_answer(model_name, question, evidence, num_ctx, max_images, on_blocked=warn)
 
 
 def reset_mcp_budget() -> None:
-    """À appeler au début de chaque demande (clic sur un bouton d'action)."""
     st.session_state["mcp_budget_used"] = 0
 
 
@@ -41,74 +216,90 @@ def call_mcp_tool(tool_name: str, arguments: dict, role: str | None = None) -> d
     return asyncio.run(call_mcp(tool_name, arguments, role))
 
 
-# ==============================================================================
-# INTERFACE STREAMLIT
-# ==============================================================================
-def init_session_state():
-    st.session_state.setdefault("records", [])
-    st.session_state.setdefault("doc_hash", "")
-    st.session_state.setdefault("text_index", None)
-    st.session_state.setdefault("img_records", [])
-    st.session_state.setdefault("img_embs", np.zeros((0, 512), dtype=np.float32))
-    st.session_state.setdefault("search_done", False)
-    st.session_state.setdefault("question", "La batterie a-t-elle un antécédent ? Prépare un ticket si nécessaire.")
-    st.session_state.setdefault("ranked_pages", [])
-    st.session_state.setdefault("evidence", [])
-    st.session_state.setdefault("history", {})
-    st.session_state.setdefault("open_tickets", {})
-    st.session_state.setdefault("draft", None)
-    st.session_state.setdefault("ticket_result", None)
-    st.session_state.setdefault("steps_executed", [])
-    st.session_state.setdefault("clarification_reason", "")
+def init_session_state() -> None:
+    defaults = {
+        "records": [], "doc_hash": "", "text_index": None,
+        "img_records": [], "img_embs": np.zeros((0, 512), dtype=np.float32),
+        "search_done": False,
+        "question": "La batterie a-t-elle un antécédent ? Prépare un ticket si nécessaire.",
+        "ranked_pages": [], "evidence": [], "history": {}, "open_tickets": {},
+        "draft": None, "ticket_result": None,
+        "steps_executed": [], "clarification_reason": "",
+    }
+    for k, v in defaults.items():
+        st.session_state.setdefault(k, v)
 
 
-def main():
+# ─────────────────────────────────────────────────────────────
+#  MAIN
+# ─────────────────────────────────────────────────────────────
+
+def main() -> None:
+    st.set_page_config(page_title="BiomedDoc", layout="wide", initial_sidebar_state="expanded")
     init_session_state()
-    st.title("BiomedDoc — Assistant de maintenance biomédicale")
-    st.caption("Extraction PDF • Recherche hybride BGE-M3 + CLIP + RRF • Génération JSON • LangGraph & MCP avec validation humaine")
+    inject_css()
 
+    # ── Sidebar ──────────────────────────────────────────
     with st.sidebar:
-        st.header("Paramètres & Contraintes locales")
-        role = st.selectbox("Rôle utilisateur (démo)", ROLES, key="role")
-        st.caption("technicien : lecture seule. responsable : peut créer un ticket après validation.")
-        st.divider()
-        uploaded_pdf = st.file_uploader("Importer un manuel PDF", type=["pdf"])
-        model_name = st.text_input("Modèle Ollama", value=DEFAULT_MODEL)
-        top_pages = st.slider("Pages retenues après RRF", min_value=1, max_value=4, value=2)
-        num_ctx = st.select_slider("Contexte Ollama (num_ctx)", options=[1024, 2048, 4096], value=2048)
-        max_images = st.slider("Images transmises au VLM", min_value=0, max_value=2, value=0)
+        st.markdown("### Session")
+        role = st.selectbox("Rôle", ROLES, key="role")
+        st.caption("Lecture seule" if role == "technicien"
+                   else "Lecture + création de ticket après validation")
 
-        st.divider()
-        st.subheader("Pondération RRF ")
-        text_weight = st.slider("Poids branche texte", min_value=0.2, max_value=2.0, value=1.0, step=0.1)
-        visual_weight = st.slider("Poids branche visuelle", min_value=0.0, max_value=2.0, value=0.75, step=0.05)
-        min_visual_score = st.slider("Score CLIP minimal", min_value=0.0, max_value=0.5, value=0.20, step=0.02)
+        with st.expander("⚙️ Paramètres RAG & VLM", expanded=False):
+            uploaded_pdf = st.file_uploader("Manuel PDF", type=["pdf"])
+            model_name = st.text_input("Modèle Ollama", value=DEFAULT_MODEL)
+            top_pages = st.slider("Pages RRF", 1, 4, 2)
+            num_ctx = st.select_slider("Contexte (num_ctx)", [1024, 2048, 4096], value=2048)
+            max_images = st.slider("Images VLM", 0, 2, 0)
+            text_weight = st.slider("Poids texte", 0.2, 2.0, 1.0, 0.1)
+            visual_weight = st.slider("Poids visuel", 0.0, 2.0, 0.75, 0.05)
+            min_visual_score = st.slider("Seuil CLIP", 0.0, 0.5, 0.20, 0.02)
 
-    # Chargement PDF (Carte 1)
-    pdf_bytes = None
-    doc_label = ""
+    # ── Source PDF ───────────────────────────────────────
+    pdf_bytes, doc_label = None, ""
     if uploaded_pdf is not None:
-        pdf_bytes = uploaded_pdf.getvalue()
-        doc_label = uploaded_pdf.name
+        pdf_bytes, doc_label = uploaded_pdf.getvalue(), uploaded_pdf.name
     elif DEFAULT_PDF_PATH.exists():
-        pdf_bytes = DEFAULT_PDF_PATH.read_bytes()
-        doc_label = DEFAULT_PDF_PATH.name
+        pdf_bytes, doc_label = DEFAULT_PDF_PATH.read_bytes(), DEFAULT_PDF_PATH.name
+
+    # ── Header ───────────────────────────────────────────
+    role_cls = "pill-ok" if role == "responsable" else "pill-warn"
+    st.markdown(f"""
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">B</div>
+            <div>
+                <h1>BiomedDoc</h1>
+                <p>Maintenance biomédicale · Recherche hybride (BGE-M3 + CLIP) · LangGraph &amp; MCP</p>
+            </div>
+        </div>
+        <div class="pills">
+            <span class="pill pill-accent">{model_name}</span>
+            <span class="pill {role_cls}">{role}</span>
+            <span class="pill">aide documentaire</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     if pdf_bytes is None:
-        st.warning("Aucun PDF trouvé. Importe un fichier PDF dans la barre latérale.")
+        st.warning("Aucun PDF trouvé. Importe un fichier dans **Paramètres RAG & VLM**.")
         return
 
+    # ── Indexation ───────────────────────────────────────
     current_hash = compute_bytes_sha256(pdf_bytes)
     if st.session_state["doc_hash"] != current_hash:
-        records, _ = parse_pdf_bytes(pdf_bytes, doc_label)
-        embed_model, clip_model = load_retrieval_models()
-        text_index, img_records, img_embs = build_or_load_indexes(records, current_hash, embed_model, clip_model)
-        st.session_state["records"] = records
-        st.session_state["doc_hash"] = current_hash
-        st.session_state["text_index"] = text_index
-        st.session_state["img_records"] = img_records
-        st.session_state["img_embs"] = img_embs
-        st.session_state["search_done"] = False
+        with st.spinner("Indexation du PDF..."):
+            records, _ = parse_pdf_bytes(pdf_bytes, doc_label)
+            embed_model, clip_model = load_retrieval_models()
+            text_index, img_records, img_embs = build_or_load_indexes(
+                records, current_hash, embed_model, clip_model
+            )
+            st.session_state.update({
+                "records": records, "doc_hash": current_hash,
+                "text_index": text_index, "img_records": img_records,
+                "img_embs": img_embs, "search_done": False,
+            })
 
     records = st.session_state["records"]
     text_index = st.session_state["text_index"]
@@ -118,90 +309,157 @@ def main():
     n_txt = sum(1 for r in records if r["modality"] == "text")
     n_tab = sum(1 for r in records if r["modality"] == "table")
     n_img = sum(1 for r in records if r["modality"] == "image")
-    st.info(
-        f"Document actif : **{doc_label}** (`sha256: {current_hash[:12]}…`) — "
-        f"**{len(records)}** éléments indexés ({n_txt} textes, {n_tab} tableaux, {n_img} images) • Cache persistant : `maintidoc_cache/{current_hash[:16]}`"
-    )
 
-    # Recherche (Carte 2)
-    question = st.text_input("Question technique ou demande de maintenance", value=st.session_state["question"])
-    st.session_state["question"] = question
+    # ── Sidebar doc meta ─────────────────────────────────
+    with st.sidebar:
+        st.markdown(f"""
+        <div class="doc-meta">
+            <div class="k">Fichier</div>
+            <div class="v">{doc_label}</div>
+            <div class="k" style="margin-top:0.5rem;">SHA-256</div>
+            <div class="v mono">{current_hash[:16]}…</div>
+            <div class="k" style="margin-top:0.5rem;">Cache</div>
+            <div class="v mono">maintidoc_cache/{current_hash[:12]}…</div>
+        </div>
+        """, unsafe_allow_html=True)
 
-    if st.button("Rechercher les preuves", type="primary"):
-        _, clip_model = load_retrieval_models()
-        t_hits = retrieve_text_hits(text_index, question, top_k=6)
-        v_hits = retrieve_visual_hits(clip_model, img_records, img_embs, question, top_k=4)
-        ranked = fuse_rrf(
-            t_hits,
-            v_hits,
-            k=60,
-            text_weight=text_weight,
-            visual_weight=visual_weight,
-            min_visual_score=min_visual_score,
+    # ── Métriques ────────────────────────────────────────
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Indexés", len(records))
+    m2.metric("Textes", n_txt)
+    m3.metric("Tableaux", n_tab)
+    m4.metric("Images", n_img)
+
+    # ── Onglets ──────────────────────────────────────────
+    tab_q, tab_t = st.tabs(["🔍 Requête & Preuves", "🎫 Agent & Tickets MCP"])
+    with tab_q:
+        question = question_section(
+            records, text_index, img_records, img_embs, model_name,
+            top_pages, num_ctx, max_images, text_weight, visual_weight, min_visual_score,
         )
-        evidence = build_evidence(records, ranked, top_pages=top_pages)
-        st.session_state["ranked_pages"] = ranked
-        st.session_state["evidence"] = evidence
-        st.session_state["search_done"] = True
+    with tab_t:
+        ticket_section(question)
 
-    if st.session_state["search_done"]:
-        st.subheader("Pages retenues après fusion RRF")
-        st.dataframe(st.session_state["ranked_pages"], use_container_width=True)
 
-        st.subheader("Preuves sélectionnées")
+# ─────────────────────────────────────────────────────────────
+#  QUESTION SECTION
+# ─────────────────────────────────────────────────────────────
+
+def question_section(
+    records, text_index, img_records, img_embs, model_name,
+    top_pages, num_ctx, max_images, text_weight, visual_weight, min_visual_score,
+):
+    c_q, c_b = st.columns([5, 1.3], vertical_alignment="bottom")
+    with c_q:
+        question = st.text_input(
+            "Question technique ou demande de maintenance",
+            value=st.session_state["question"],
+            label_visibility="collapsed",
+            placeholder="Pose ta question sur le manuel…",
+        )
+        st.session_state["question"] = question
+    with c_b:
+        if st.button("Rechercher", type="primary", use_container_width=True):
+            _, clip_model = load_retrieval_models()
+            t_hits = retrieve_text_hits(text_index, question, top_k=6)
+            v_hits = retrieve_visual_hits(clip_model, img_records, img_embs, question, top_k=4)
+            ranked = fuse_rrf(
+                t_hits, v_hits, k=60,
+                text_weight=text_weight,
+                visual_weight=visual_weight,
+                min_visual_score=min_visual_score,
+            )
+            st.session_state["ranked_pages"] = ranked
+            st.session_state["evidence"] = build_evidence(records, ranked, top_pages=top_pages)
+            st.session_state["search_done"] = True
+
+    if not st.session_state["search_done"]:
+        return question
+
+    col_ev, col_ans = st.columns([1, 1.2], gap="large")
+
+    # ── Preuves ──────────────────────────────────────────
+    with col_ev:
+        st.markdown("##### Preuves RRF")
         for ev in st.session_state["evidence"]:
-            with st.expander(f"{ev['id']} — page {ev['page']} ({ev['type']})", expanded=(ev["type"] != "image")):
+            label = f"{ev['id']}  ·  p.{ev['page']}  ·  {ev['type']}"
+            with st.expander(label, expanded=False):
                 if ev.get("text"):
                     st.write(ev["text"])
                 if ev.get("image_path") and Path(ev["image_path"]).exists():
-                    st.image(ev["image_path"], caption=f"{ev['id']} · page {ev['page']}")
+                    st.image(ev["image_path"], use_container_width=True)
 
-        # Génération JSON & contrôle citations (Carte 2)
-        st.divider()
-        generate_clicked = st.button(f"Générer la réponse ({model_name})")
-        if generate_clicked and is_history_question(question) and not st.session_state.get("history"):
-            st.warning("Cette question porte sur l'historique de l'équipement, qui n'est pas dans le manuel. Exécute d'abord le workflow LangGraph (serveur MCP), puis relance.")
-        elif generate_clicked:
+        with st.expander("📊 Scores RRF"):
+            st.dataframe(st.session_state["ranked_pages"], hide_index=True, use_container_width=True)
+
+    # ── Génération ───────────────────────────────────────
+    with col_ans:
+        st.markdown("##### Génération")
+        gen = st.button(f"Générer ({model_name})", type="primary", use_container_width=True)
+
+        if gen and is_history_question(question) and not st.session_state.get("history"):
+            st.warning("Historique absent du manuel. Lance d'abord l'agent dans l'onglet MCP.")
+        elif gen:
             try:
                 raw = call_ollama_json(
-                    model_name=model_name,
-                    question=question,
+                    model_name=model_name, question=question,
                     evidence=st.session_state["evidence"],
-                    num_ctx=num_ctx,
-                    max_images=max_images,
+                    num_ctx=num_ctx, max_images=max_images,
                 )
                 try:
                     parsed = json.loads(raw)
-                    st.markdown("### Réponse")
-                    st.write(parsed.get("answer", ""))
-                    st.caption(f"Statut : {parsed.get('status', 'inconnu')}")
+                    st.markdown(f"""
+                    <div class="card">
+                        <div class="card-head">
+                            <span>Réponse structurée</span>
+                            <span class="mono">{parsed.get("status", "inconnu")}</span>
+                        </div>
+                        <div class="card-body">{parsed.get("answer", "")}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
                     citations = validate_citations(parsed, st.session_state["evidence"])
                     if citations:
-                        st.markdown("**Références annoncées**")
                         for citation, ok in citations:
                             if ok:
-                                st.success(f"{citation.get('id')} · page {citation.get('page')} — référence présente dans les preuves")
+                                st.markdown(
+                                    f'<div class="cite cite-ok">✓ {citation.get("id")} · p.{citation.get("page")}</div>',
+                                    unsafe_allow_html=True,
+                                )
                             else:
-                                st.error(f"Référence non vérifiable : {citation}")
+                                st.markdown(
+                                    f'<div class="cite cite-err">✗ {citation}</div>',
+                                    unsafe_allow_html=True,
+                                )
                     else:
-                        st.warning("Aucune référence structurée fournie par le modèle.")
+                        st.info("Aucune citation structurée retournée.")
+
                     for u in parsed.get("uncertainties", []):
                         st.warning(u)
-                    contract_issues = validate_response_contract(parsed, st.session_state["evidence"])
-                    for issue in contract_issues:
-                        st.warning(f"Contrôle qualité : {issue}")
-                    st.caption("Validation structurelle uniquement : la pertinence sémantique des citations doit être contrôlée humainement.")
+                    for issue in validate_response_contract(parsed, st.session_state["evidence"]):
+                        st.warning(f"Contrat : {issue}")
                 except json.JSONDecodeError:
-                    st.warning("Le modèle n'a pas renvoyé un JSON valide. Réponse brute :")
+                    st.warning("JSON invalide — sortie brute :")
                     st.code(raw)
-                st.download_button("Télécharger la réponse brute JSON / texte", raw, "maintidoc_reponse.txt")
+
+                st.download_button("⬇️ Télécharger la réponse", raw, "maintidoc_reponse.txt")
             except Exception as ex:
                 st.error(f"Erreur Ollama : {type(ex).__name__}: {ex}")
 
-    # Orchestration LangGraph + MCP (Cartes 3 & 4)
-    st.divider()
-    st.subheader("Workflow Agentique & Serveur MCP")
-    run_workflow = st.button("Exécuter le workflow LangGraph")
+    return question
+
+
+# ─────────────────────────────────────────────────────────────
+#  TICKET SECTION
+# ─────────────────────────────────────────────────────────────
+
+def ticket_section(question: str) -> None:
+    c1, c2 = st.columns([4, 1.3], vertical_alignment="center")
+    with c1:
+        st.markdown(f"**Requête courante :** `{question}`")
+    with c2:
+        run_workflow = st.button("▶ Exécuter le graphe", type="primary", use_container_width=True)
+
     if run_workflow:
         reset_mcp_budget()
         try:
@@ -211,82 +469,83 @@ def main():
                 "evidence": st.session_state.get("evidence") or [],
                 "history": st.session_state.get("history") or {},
                 "open_tickets": st.session_state.get("open_tickets") or {},
-                "draft": None,
-                "mcp_calls": 0,
-                "steps_executed": [],
+                "draft": None, "mcp_calls": 0, "steps_executed": [],
             })
-            st.session_state["history"] = result_state.get("history") or {}
-            st.session_state["open_tickets"] = result_state.get("open_tickets") or {}
-            st.session_state["steps_executed"] = result_state.get("steps_executed") or []
-            st.session_state["clarification_reason"] = result_state.get("clarification_reason") or ""
-            st.session_state["draft"] = result_state.get("draft")
-            st.session_state["ticket_result"] = None
+            st.session_state.update({
+                "history": result_state.get("history") or {},
+                "open_tickets": result_state.get("open_tickets") or {},
+                "steps_executed": result_state.get("steps_executed") or [],
+                "clarification_reason": result_state.get("clarification_reason") or "",
+                "draft": result_state.get("draft"),
+                "ticket_result": None,
+            })
         except Exception as ex:
-            st.error(f"Erreur workflow LangGraph / MCP : {type(ex).__name__}: {ex}")
+            st.error(f"Erreur LangGraph / MCP : {type(ex).__name__}: {ex}")
+
     if st.session_state.get("steps_executed"):
-            st.caption("Nœuds LangGraph exécutés : " + " → ".join(st.session_state["steps_executed"]))
-            with st.expander("Voir le schéma du graphe LangGraph"):
-                st.graphviz_chart("""
-                digraph MaintiDoc {
-                    rankdir=LR;
-                    node [shape=box, style=rounded];
-                    route_request -> consult_mcp [label="besoin MCP"];
-                    route_request -> prepare_ticket_draft [label="ticket sans MCP"];
-                    route_request -> END [label="question simple"];
-                    consult_mcp -> prepare_ticket_draft [label="brouillon demandé"];
-                    consult_mcp -> END [label="fin"];
-                    prepare_ticket_draft -> END;
-                }
-                """)
+        st.caption("Trace : " + " → ".join(st.session_state["steps_executed"]))
+        with st.expander("🕸 Graphe LangGraph"):
+            st.graphviz_chart("""
+            digraph MaintiDoc {
+                rankdir=LR;
+                bgcolor="transparent";
+                node [shape=box, style="rounded,filled", fillcolor="#121826", fontcolor="#e6edf7", color="#263244"];
+                edge [color="#64748b", fontcolor="#94a3b8"];
+                route_request -> consult_mcp [label="MCP"];
+                route_request -> prepare_ticket_draft [label="brouillon"];
+                route_request -> END [label="fin"];
+                consult_mcp -> prepare_ticket_draft [label="brouillon"];
+                consult_mcp -> END;
+                prepare_ticket_draft -> END;
+            }
+            """)
+
     if st.session_state.get("clarification_reason"):
         st.info(st.session_state["clarification_reason"])
 
-    col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2, gap="medium")
     with col1:
-        st.markdown("**Historique équipement (MCP)**")
-        st.json(st.session_state.get("history") or {})
+        st.markdown("##### Historique équipement")
+        st.dataframe((st.session_state.get("history") or {}).get("history", []),
+                     hide_index=True, use_container_width=True)
     with col2:
-        st.markdown("**Tickets ouverts (MCP)**")
-        st.json(st.session_state.get("open_tickets") or {})
+        st.markdown("##### Tickets ouverts")
+        st.dataframe((st.session_state.get("open_tickets") or {}).get("open_tickets", []),
+                     hide_index=True, use_container_width=True)
 
-    # Brouillon, jeton, validation humaine & création idempotente (Carte 4)
     draft = st.session_state.get("draft")
     if isinstance(draft, dict):
-        st.markdown("### Brouillon de ticket — Validation humaine obligatoire")
-        eq_id = st.text_input("Equipment ID", value=draft.get("equipment_id", "MON-ICU-014"))
-        title = st.text_input("Titre du ticket", value=draft.get("title", ""))
-        description = st.text_area("Description du ticket", value=draft.get("description", ""), height=130)
+        st.divider()
+        st.markdown("##### ✅ Validation humaine — Brouillon de ticket")
+        c_eq, c_ti = st.columns([1, 3])
+        with c_eq:
+            eq_id = st.text_input("Equipment ID", value=draft.get("equipment_id", "MON-ICU-014"))
+        with c_ti:
+            title = st.text_input("Titre", value=draft.get("title", ""))
+        description = st.text_area("Description", value=draft.get("description", ""), height=120)
 
         token = make_approval_token(eq_id, title, description)
-        st.caption(f"Jeton d'approbation calculé sur le contenu exact : `{token}`")
+        st.markdown(f'<div class="token">SHA-256 : {token}</div>', unsafe_allow_html=True)
 
-        human_ok = st.checkbox("Je confirme avoir vérifié le contenu exact de ce ticket et j'autorise sa création.")
+        human_ok = st.checkbox("Je confirme le contenu exact et j'autorise la création.")
         if st.button("Créer le ticket via MCP", disabled=not human_ok, type="primary"):
             reset_mcp_budget()
             try:
-                res = call_mcp_tool(
-                    "create_ticket",
-                    {
-                        "equipment_id": eq_id,
-                        "title": title,
-                        "description": description,
-                        "approval_token": token,
-                    },
-                )
+                res = call_mcp_tool("create_ticket", {
+                    "equipment_id": eq_id, "title": title,
+                    "description": description, "approval_token": token,
+                })
                 st.session_state["ticket_result"] = res
             except Exception as ex:
-                st.error(f"Erreur création ticket MCP : {type(ex).__name__}: {ex}")
+                st.error(f"Erreur création MCP : {type(ex).__name__}: {ex}")
 
     ticket_res = st.session_state.get("ticket_result")
     if ticket_res is not None:
         if "error" in ticket_res:
             st.error(ticket_res["error"])
         else:
-            st.success("Réponse du serveur MCP lors de la création :")
+            st.success("Ticket créé")
             st.json(ticket_res)
-
-    st.divider()
-    st.caption("Prototype didactique : validation humaine requise avant création de ticket via MCP. Aucune action directe sur des équipements.")
 
 
 if __name__ == "__main__":

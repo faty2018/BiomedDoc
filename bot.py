@@ -1,4 +1,4 @@
-﻿"""Bot Telegram de BiomedDoc (long polling). Lancement : python bot.py"""
+"""Bot Telegram de BiomedDoc (long polling). Lancement : python bot.py"""
 import asyncio
 import json
 import logging
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, Update
 from telegram.error import TelegramError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
@@ -28,6 +28,10 @@ HELP = ("Envoie une question sur le manuel, ou utilise :\n"
 ENGINE: dict = {}
 DRAFTS = Drafts()
 GENERATION_LOCK = asyncio.Lock()  # une seule génération à la fois (8 Go de RAM)
+BTN_HISTORY, BTN_TICKETS, BTN_NEW = "Historique", "Tickets ouverts", "Nouveau ticket"
+MENU = ReplyKeyboardMarkup([[BTN_HISTORY, BTN_TICKETS], [BTN_NEW]], resize_keyboard=True, is_persistent=True)
+COMMANDS = [("start", "Afficher l'aide et les boutons"), ("historique", "Interventions passées"),
+            ("tickets", "Tickets ouverts"), ("ticket", "Préparer un ticket : /ticket <problème>")]
 
 
 def load_engine() -> None:
@@ -108,12 +112,26 @@ def guarded(handler):
 
 @guarded
 async def start(update: Update, context, user):
-    await update.message.reply_text(f"BiomedDoc, rôle : {user['role']}.\n\n{HELP}\n\n{DISCLAIMER}")
+    await update.message.reply_text(f"BiomedDoc, rôle : {user['role']}.\n\n{HELP}\n\n{DISCLAIMER}", reply_markup=MENU)
 
 
 @guarded
 async def question(update: Update, context, user):
     text = update.message.text.strip()
+    waiting = context.user_data.pop("new_ticket", False)
+    if text == BTN_HISTORY:
+        await show_tickets(update, user, "get_equipment_history", "history")
+        return
+    if text == BTN_TICKETS:
+        await show_tickets(update, user, "get_open_tickets", "open_tickets")
+        return
+    if text == BTN_NEW:
+        context.user_data["new_ticket"] = True
+        await update.message.reply_text("Décris le problème en une phrase.")
+        return
+    if waiting:
+        await prepare_ticket(update, context, user, text[:500])
+        return
     if core.is_history_question(text):
         await update.message.reply_text("L'historique n'est pas dans le manuel : utilise /historique ou /tickets.")
         return
@@ -155,6 +173,10 @@ async def ticket(update: Update, context, user):
     if not problem:
         await update.message.reply_text("Exemple : /ticket la batterie ne charge plus")
         return
+    await prepare_ticket(update, context, user, problem)
+
+
+async def prepare_ticket(update: Update, context, user, problem: str):
     q = f"Ticket : {problem}"
 
     def run_graph():
@@ -218,6 +240,10 @@ async def decide(update: Update, context):
         await context.bot.send_message(draft["author_id"], message)
 
 
+async def set_menu(app: Application) -> None:
+    await app.bot.set_my_commands(COMMANDS)
+
+
 def main() -> None:
     os.chdir(APP_DIR)  # le journal d'audit utilise un chemin relatif
     load_dotenv(APP_DIR / ".env", encoding="utf-8-sig")
@@ -232,7 +258,7 @@ def main() -> None:
     print("Chargement de l'index et des modèles...")
     load_engine()
 
-    app = Application.builder().token(token).concurrent_updates(True).connect_timeout(30).read_timeout(30).get_updates_connect_timeout(30).build()
+    app = Application.builder().token(token).concurrent_updates(True).connect_timeout(30).read_timeout(30).get_updates_connect_timeout(30).post_init(set_menu).build()
     private = filters.ChatType.PRIVATE
     for name, handler in (("start", start), ("historique", history),
                           ("tickets", open_tickets), ("ticket", ticket)):
